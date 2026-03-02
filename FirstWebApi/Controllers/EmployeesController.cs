@@ -13,25 +13,26 @@ namespace FirstWebApi.Controllers
     {
         // GET: api/<EmployeesController>
         [HttpGet]
-        [ProducesResponseType(typeof(List<Employee>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(string),StatusCodes.Status500InternalServerError)]
+        [ProducesResponseType(typeof(ApiResponse<List<Employee>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<string>),StatusCodes.Status500InternalServerError)]
         public IActionResult Get()
         {
             try
             {
-                return Ok(DataProvider.Employees);
+                var employees = DataProvider.Employees;
+                return Ok(ApiResponse<List<Employee>>.SuccessResponse(employees, "Employees retrived successfuly."));
             }
             catch (Exception ex)
             {
-                return StatusCode(StatusCodes.Status500InternalServerError, "An error occured while retriving eployees");
+                return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<string>.FailureResponse("An error occured while retriving eployees"));
             }
         }
 
         // GET api/<EmployeesController>/5
         [HttpGet("{id}")]
-        [ProducesResponseType(typeof(Employee), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
+        [ProducesResponseType(typeof(ApiResponse<Employee>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status500InternalServerError)]
         public IActionResult Get(int id)
         {
             try
@@ -39,43 +40,47 @@ namespace FirstWebApi.Controllers
                 var employee = DataProvider.Employees.FirstOrDefault(e => e.Id == id);
                 if (employee == null)
                 {
-                    return NotFound($"Employee with id {id} not found");
+                    return NotFound(ApiResponse<string>.FailureResponse($"Employee with id {id} not found"));
                 }
-                return Ok(employee);
+                return Ok(ApiResponse<Employee>.SuccessResponse(employee, "Employee retrive successfully."));
             }
             catch (Exception ex)
             {
-                return StatusCode(StatusCodes.Status500InternalServerError, "An error occured while retriving eployees");
+                return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<string>.FailureResponse("An error occured while retriving eployees"));
             }
         }
 
         // POST api/<EmployeesController>
         [HttpPost]
-        [ProducesResponseType(typeof(Employee), StatusCodes.Status201Created)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
+        [ProducesResponseType(typeof(ApiResponse<Employee>), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status500InternalServerError)]
         public IActionResult Post([FromBody] Employee model)
         {
             if (!ModelState.IsValid)
-                return BadRequest(ModelState);
+            {
+                var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault();
+                return BadRequest(ApiResponse<string>.FailureResponse(errors));
+            }
+                
             try
             {
                 model.Id = DataProvider.Employees.Max(e => e.Id) + 1;
                 DataProvider.Employees.Add(model);
-                return CreatedAtAction(nameof(Get), new { id = model.Id }, model);
+                return CreatedAtAction(nameof(Get), new { id = model.Id }, ApiResponse<Employee>.SuccessResponse(model, "Employee created successfully."));
             }
             catch (Exception ex)
             {
-                return StatusCode(StatusCodes.Status500InternalServerError, "An error occured while creating employee");
+                return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<string>.FailureResponse("An error occured while retriving eployees"));
             }
         }
 
         // PUT api/<EmployeesController>/5
         [HttpPut("{id}")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
+        [ProducesResponseType(typeof(ApiResponse<Employee>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status500InternalServerError)]
         public IActionResult Put(int id, [FromBody] Employee model)
         {
             if(!ModelState.IsValid)
@@ -93,39 +98,39 @@ namespace FirstWebApi.Controllers
                 existingEmployee.Age = model.Age;
                 existingEmployee.Salary = model.Salary;
                 existingEmployee.PhotoPath = model.PhotoPath;
-                return NoContent();
+                return Ok(ApiResponse<Employee>.SuccessResponse(existingEmployee, "Employee updated successfully."));
                 //return Ok(existingEmployee);
             }
             catch (Exception ex)
             {
-                return StatusCode(StatusCodes.Status500InternalServerError, "An error occured while updating employee");
+                return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<string>.FailureResponse("An error occured while retriving eployees"));
             }
         }
 
         // DELETE api/<EmployeesController>/5
         [HttpDelete("{id}")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
-        [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
+        [ProducesResponseType( typeof(ApiResponse<Employee?>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status500InternalServerError)]
         public IActionResult Delete(int id)
         {
             if(id <= 0)
-                return BadRequest("Invalid employee id");
+                return BadRequest(ApiResponse<string>.FailureResponse($"Invalid employee id {id}") );
 
             try
             {
                 var existingEmployee = DataProvider.Employees.FirstOrDefault(e => e.Id == id);
                 if (existingEmployee == null)
                 {
-                    return NotFound($"Employee with id {id} not found");
+                    return NotFound(ApiResponse<string>.FailureResponse($"Employee with id {id} not found"));
                 }
                 DataProvider.Employees.Remove(existingEmployee);
-                return NoContent();
+                return Ok(ApiResponse<Employee?>.SuccessResponse(null, "Employee deleted successfully."));
             }
             catch (Exception ex)
             {
-                return StatusCode(StatusCodes.Status500InternalServerError, "An error occured while deleting employee");
+                return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<string>.FailureResponse("An error occured while retriving eployees"));
             }
         }
     }
